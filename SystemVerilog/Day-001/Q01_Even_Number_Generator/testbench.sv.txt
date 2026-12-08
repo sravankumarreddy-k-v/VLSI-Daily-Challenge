@@ -1,4 +1,4 @@
-
+//even number generation in SV
 class even_number_generator;
 
     rand bit [3:0] num;

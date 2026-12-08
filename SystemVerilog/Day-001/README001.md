@@ -1,4 +1,4 @@
-# SystemVerilog Daily Challenge – Day 001
+## SystemVerilog Daily Challenge – Day 001
 
 ## Overview
 
