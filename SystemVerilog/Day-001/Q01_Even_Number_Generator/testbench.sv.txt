@@ -1,0 +1,35 @@
+
+class even_number_generator;
+
+    rand bit [3:0] num;
+
+    constraint num_range {
+        num inside {[4'b0010:4'b1110]};
+        num % 2 == 1'b0;
+    }
+
+endclass
+
+
+module tb;
+
+    even_number_generator pkt1;
+
+    initial
+    begin
+
+        pkt1 = new();
+
+        repeat(10)
+        begin
+            if(pkt1.randomize())
+                $display("num = %0d", pkt1.num);
+            else
+                $display("Randomization failed!");
+        end
+
+        $finish;
+
+    end
+
+endmodule

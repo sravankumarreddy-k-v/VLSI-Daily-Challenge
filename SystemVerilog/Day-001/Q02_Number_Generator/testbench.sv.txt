@@ -1,0 +1,32 @@
+class number_generator;
+  
+  rand bit[7:0] a,b;
+  
+  constraint a_range{ a inside {[7'd10 : 7'd100]};}
+  
+  constraint b_range{ b inside {[7'd10 : 7'd100]};}
+  
+  constraint a_less_b{ a < b; a+b > 7'd100;}
+  
+endclass
+
+module tb;
+  
+  number_generator pkt;
+  
+  initial
+    begin
+      pkt = new();
+      
+      repeat(15) begin
+        if(pkt.randomize())
+          $display("a = %0d, b = %0d, sum = %0d",
+                 pkt.a, pkt.b, pkt.a + pkt.b);
+        else
+          $display("Randomization failed!");
+      end
+      
+      $finish;
+    end
+  
+endmodule
