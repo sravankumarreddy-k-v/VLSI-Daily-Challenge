@@ -1,0 +1,89 @@
+
+module tb;
+
+    reg clk, rst, m, en;
+
+    wire [7:0] q8;
+    wire [2:0] q3;
+
+    // Default 8-bit counter
+    sync_up_down_counter dut1(
+        .m(m),
+        .clk(clk),
+        .rst(rst),
+        .en(en),
+        .q(q8)
+    );
+
+    // Parameterized 3-bit counter
+    sync_up_down_counter #(.WIDTH(3)) dut2(
+        .m(m),
+        .clk(clk),
+        .rst(rst),
+        .en(en),
+        .q(q3)
+    );
+
+    // Clock generation
+    initial
+    begin
+        clk = 0;
+        forever #5 clk = ~clk;
+    end
+
+    // Reset
+    initial
+    begin
+        rst = 1;
+        en = 0;
+        m = 1;
+
+        repeat(2) @(posedge clk);
+
+        @(negedge clk);
+        rst = 0;
+    end
+
+    // Input stimulus
+    initial
+    begin
+        $monitor("time=%0t rst=%b en=%b dir=%b q8=%h q3=%b",
+                  $time, rst, en, m, q8, q3);
+
+        // UP counting and overflow
+        @(negedge rst);
+        en = 1;
+        m = 1;
+
+        repeat(256) @(posedge clk);
+
+        // DOWN counting and underflow
+        @(negedge clk);
+        m = 0;
+
+        repeat(1) @(posedge clk);
+
+        // Enable LOW: counter must HOLD
+        @(negedge clk);
+        en = 0;
+
+        repeat(3) @(posedge clk);
+
+        // Enable HIGH: resume UP counting
+        @(negedge clk);
+        en = 1;
+        m = 1;
+
+        repeat(5) @(posedge clk);
+
+        #10 $finish;
+    end
+
+    // Waveform
+    initial
+    begin
+        $dumpfile("dump.vcd");
+        $dumpvars(0,tb);
+    end
+
+endmodule

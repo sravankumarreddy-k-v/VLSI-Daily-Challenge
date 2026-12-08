@@ -1,0 +1,56 @@
+
+module OL_sequence_detector_1011_tb;
+
+    reg clk, rst, in;
+    wire out;
+
+    OL_sequence_detector_1011 dut(
+        .clk(clk),
+        .rst(rst),
+        .in(in),
+        .out(out)
+    );
+
+    initial
+    begin
+        clk = 0;
+        forever #5 clk = ~clk;
+    end
+
+    initial
+    begin
+        rst = 1;
+        in = 0;
+        #20 rst = 0;
+    end
+
+    initial
+    begin
+        $monitor("time=%0t clk=%b rst=%b in=%b out=%b",
+                  $time, clk, rst, in, out);
+
+        @(negedge rst);
+        @(negedge clk); in = 1;
+        @(negedge clk); in = 0;
+        @(negedge clk); in = 1;
+        @(negedge clk); in = 1;
+        @(negedge clk); in = 0;
+        @(negedge clk); in = 1;
+        @(negedge clk); in = 1;
+        @(negedge clk); in = 0;
+        @(negedge clk); in = 0;
+        @(negedge clk); in = 1;
+        @(negedge clk); in = 0;
+        @(negedge clk); in = 1;
+        @(negedge clk); in = 1;
+
+        #10 $finish;
+    end
+
+    initial
+    begin
+        $dumpfile("dump.vcd");
+        $dumpvars(0, OL_sequence_detector_1011_tb);
+    end
+
+endmodule
