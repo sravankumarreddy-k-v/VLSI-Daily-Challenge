@@ -1,0 +1,38 @@
+class Transaction_Generator;
+  
+  rand bit write;
+  rand bit [7:0] addr;
+  rand bit [7:0] data;
+  
+  constraint addr_range { addr inside {[8'h10:8'hf0]};}
+  
+  constraint align_c { addr % 4 == 0;}
+  
+  constraint write1_c {if (write == 1) data inside {[1:255]};}
+  
+  constraint write0_c {if (write == 0) data == 0;}
+  
+endclass
+
+module tb;
+  
+  Transaction_Generator pkt;
+  
+  initial 
+    begin
+      pkt = new();
+      
+      repeat(15)
+        begin
+          pkt.randomize();
+          $display("write = %0d,addr = %0d,data = %0d",pkt.write,pkt.addr,pkt.data);
+        end
+      
+      $finish;
+      
+    end
+  
+endmodule
+
+
+    

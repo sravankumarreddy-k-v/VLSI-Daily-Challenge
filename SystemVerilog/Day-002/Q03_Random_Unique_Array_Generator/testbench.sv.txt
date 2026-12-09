@@ -1,0 +1,30 @@
+class array_generator;
+  
+  rand bit [3:0] nums[5];
+  
+  constraint nums_range { foreach(nums[i]) nums[i] inside {[1:15]};}
+  
+  constraint nums_diff { unique{nums};}
+  
+endclass
+
+module tb;
+  
+  array_generator pkt;
+  
+  initial
+    begin
+      pkt = new();
+      
+      repeat(10)
+        begin
+          if(pkt.randomize())
+            $display("nums = %0p",pkt.nums);
+          else
+            $display("Randomization failed");
+        end
+      
+      $finish;
+    end
+  
+endmodule
