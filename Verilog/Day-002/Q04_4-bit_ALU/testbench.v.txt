@@ -1,0 +1,70 @@
+module tb;
+  
+  reg [3:0] A,B;
+  reg [2:0] sel;
+  wire zeroflag,Cout;
+  wire [3:0] out;
+  
+  ALU_4bit dut(.A(A),.B(B),.sel(sel),.zeroflag(zeroflag),.Cout(Cout),.out(out));
+  
+  initial
+    begin
+      $monitor("time = %0t,A = %0b,B = %0b,sel = %0b,zeroflag = %0b,Cout = %0b,out = %0b",$time,A,B,sel,zeroflag,Cout,out);
+      
+      A = $urandom_range(4'b0000,4'b1111);
+      B = $urandom_range(4'b0000,4'b1111);
+      sel = 3'b000;
+      #10;
+      
+      A = $urandom_range(4'b0000,4'b1111);
+      B = $urandom_range(4'b0000,4'b1111);
+      sel = 3'b001;
+      #10;
+      
+      A = $urandom_range(4'b0000,4'b1111);
+      B = $urandom_range(4'b0000,4'b1111);
+      sel = 3'b010;
+      #10;
+      
+      A = $urandom_range(4'b0000,4'b1111);
+      B = $urandom_range(4'b0000,4'b1111);
+      sel = 3'b011;
+      #10;
+      
+      A = $urandom_range(4'b0000,4'b1111);
+      B = $urandom_range(4'b0000,4'b1111);
+      sel = 3'b100;
+      #10;
+      
+      A = $urandom_range(4'b0000,4'b1111);
+      B = $urandom_range(4'b0000,4'b1111);
+      sel = 3'b101;
+      #10;
+      
+      A = $urandom_range(4'b0000,4'b1111);
+      B = $urandom_range(4'b0000,4'b1111);
+      sel = 3'b110;
+      #10;
+      
+      A = $urandom_range(4'b0000,4'b1111);
+      B = $urandom_range(4'b0000,4'b1111);
+      sel = 3'b111;
+      #10;
+      
+      repeat(10) begin
+        A = $urandom_range(0,15);
+      	B = $urandom_range(0,15);
+      	sel = $urandom_range(0,7);
+      	#10;
+      end
+      
+    end
+  
+  initial
+    begin
+      $dumpfile("dump.vcd");
+      $dumpvars(0,tb);
+      #200 $finish;
+    end
+  
+endmodule

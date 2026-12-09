@@ -1,0 +1,42 @@
+module tb;
+  
+  reg clk,rst,en;
+  wire [3:0] count;
+  
+  MOD_10 dut(.clk(clk),.rst(rst),.en(en),.count(count));
+  
+  initial
+    begin
+      clk = 1'b0;
+      forever #5 clk = ~clk;
+    end
+  
+  initial
+    begin
+      en = 1'b0;
+      rst = 1'b0;
+      repeat(2) @(negedge clk) rst = ~rst;
+      #10 en = 1'b1;
+      #10 rst = ~rst;
+      #10 rst = ~rst;
+      #10 en = 1'b0;
+      @(negedge clk) en = ~en;
+    end
+  
+  initial
+    begin
+      $monitor("time = %0t, clk = %0b, rst = %0b, en = %0b,count = %0d",$time,clk,rst,en,count);
+    end
+  
+  initial
+    begin
+      $dumpfile("dump.vcd");
+      $dumpvars(0,tb);
+      #200 $finish;
+    end
+  
+  wire [2:0]count1;
+  
+  MOD_10 #(.N(6)) dut1(.clk(clk),.rst(rst),.en(en),.count(count1));
+  
+endmodule
