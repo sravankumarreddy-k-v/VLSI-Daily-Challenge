@@ -1,0 +1,290 @@
+module tb;
+
+  parameter FIFO_DEPTH = 4;
+  parameter DATA_WIDTH = 8;
+
+  reg clk;
+  reg rst;
+  reg wr_ena;
+  reg rd_ena;
+  reg [DATA_WIDTH-1:0] data_in;
+
+  wire full;
+  wire empty;
+  wire [DATA_WIDTH-1:0] data_out;
+
+  Syn_FIFO #(
+    .FIFO_DEPTH(FIFO_DEPTH),
+    .DATA_WIDTH(DATA_WIDTH)
+  ) dut (
+    .clk(clk),
+    .rst(rst),
+    .wr_ena(wr_ena),
+    .rd_ena(rd_ena),
+    .data_in(data_in),
+    .data_out(data_out),
+    .full(full),
+    .empty(empty)
+  );
+
+  //==================================================
+  // Clock Generation
+  //==================================================
+  initial begin
+    clk = 1'b0;
+    forever #5 clk = ~clk;
+  end
+
+  //==================================================
+  // Write Task
+  //==================================================
+  task wr_data(input [DATA_WIDTH-1:0] d_in);
+  begin
+    @(negedge clk);
+    wr_ena  = 1'b1;
+    data_in = d_in;
+
+    $display("[%0t] WRITE : %0d",$time,d_in);
+
+    @(negedge clk);
+    wr_ena = 1'b0;
+  end
+  endtask
+
+  //==================================================
+  // Read Task
+  //==================================================
+  task rd_data(input [DATA_WIDTH-1:0] expected_data);
+  begin
+    @(negedge clk);
+    rd_ena = 1'b1;
+
+    @(negedge clk);
+    #1;
+
+    if(data_out !== expected_data)
+      $display("FAIL : Expected=%0d Actual=%0d",
+                expected_data,data_out);
+    else
+      $display("PASS : Expected=%0d Actual=%0d",
+                expected_data,data_out);
+
+    rd_ena = 1'b0;
+  end
+  endtask
+
+  //==================================================
+  // Empty FIFO Read Check
+  //==================================================
+  task empty_read_check;
+    reg [DATA_WIDTH-1:0] prev_data;
+  begin
+
+    prev_data = data_out;
+
+    @(negedge clk);
+    rd_ena = 1'b1;
+
+    @(negedge clk);
+    rd_ena = 1'b0;
+
+    @(posedge clk);
+    #1;
+
+    if(empty !== 1'b1)
+      $display("FAIL : FIFO should remain EMPTY");
+    else
+      $display("PASS : FIFO EMPTY flag remains asserted");
+
+    if(data_out !== prev_data)
+      $display("FAIL : Empty read changed data_out");
+    else
+      $display("PASS : Empty read did not change data_out");
+
+  end
+  endtask
+
+  //==================================================
+  // Simultaneous Read/Write
+  //==================================================
+  task simultaneous_wr_rd(
+      input [DATA_WIDTH-1:0] d_in,
+      input [DATA_WIDTH-1:0] expected_data
+  );
+  begin
+
+    @(negedge clk);
+    wr_ena  = 1'b1;
+    rd_ena  = 1'b1;
+    data_in = d_in;
+
+    @(negedge clk);
+    wr_ena = 1'b0;
+    rd_ena = 1'b0;
+
+    #1;
+
+    if(data_out !== expected_data)
+      $display("FAIL : Simultaneous WR/RD Expected=%0d Actual=%0d",
+                expected_data,data_out);
+    else
+      $display("PASS : Simultaneous WR/RD Expected=%0d Actual=%0d",
+                expected_data,data_out);
+
+  end
+  endtask
+
+  //==================================================
+  // Main Stimulus
+  //==================================================
+  initial begin
+
+    rst     = 1'b1;
+    wr_ena  = 1'b0;
+    rd_ena  = 1'b0;
+    data_in = '0;
+
+    repeat(3) @(negedge clk);
+    rst = 1'b0;
+
+    //===========================================
+    // CASE 1 : Basic FIFO Operation
+    //===========================================
+    $display("\n===== CASE 1 =====");
+
+    wr_data(20);
+    wr_data(50);
+    wr_data(100);
+
+    rd_data(20);
+    rd_data(50);
+    rd_data(100);
+
+    //===========================================
+    // CASE 2 : Alternate Write/Read
+    //===========================================
+    $display("\n===== CASE 2 =====");
+
+    for(int i=0;i<FIFO_DEPTH;i++) begin
+      wr_data(2**i);
+      rd_data(2**i);
+    end
+
+    //===========================================
+    // CASE 3 : Fill and Drain FIFO
+    //===========================================
+    $display("\n===== CASE 3 =====");
+
+    for(int i=0;i<FIFO_DEPTH;i++)
+      wr_data(2**i);
+
+    for(int i=0;i<FIFO_DEPTH;i++)
+      rd_data(2**i);
+
+    //===========================================
+    // CASE 4 : Full Flag + Overflow Check
+    //===========================================
+    $display("\n===== CASE 4 =====");
+
+    for(int i=0;i<FIFO_DEPTH;i++)
+      wr_data(2**i);
+
+    @(posedge clk);
+    #1;
+
+    if(full !== 1'b1)
+      $display("FAIL : FIFO should be FULL");
+    else
+      $display("PASS : FIFO FULL flag");
+
+    wr_data(20); // Overflow attempt
+
+    @(posedge clk);
+    #1;
+
+    if(full !== 1'b1)
+      $display("FAIL : FULL flag lost after overflow");
+    else
+      $display("PASS : FULL flag remains asserted");
+
+    // Overflow Integrity Check
+    $display("Checking overflow integrity...");
+
+    rd_data(1);
+    rd_data(2);
+    rd_data(4);
+    rd_data(8);
+
+    @(posedge clk);
+    #1;
+
+    if(empty !== 1'b1)
+      $display("FAIL : Overflow data corrupted FIFO");
+    else
+      $display("PASS : Overflow write correctly rejected");
+
+    //===========================================
+    // CASE 5 : Empty Flag + Underflow Check
+    //===========================================
+    $display("\n===== CASE 5 =====");
+
+    if(empty !== 1'b1)
+      $display("FAIL : FIFO should be EMPTY");
+    else
+      $display("PASS : FIFO EMPTY flag");
+
+    empty_read_check();
+
+    //===========================================
+    // CASE 6 : Single Push/Pop Transactions
+    //===========================================
+    $display("\n===== CASE 6 =====");
+
+    wr_data(10);
+    rd_data(10);
+
+    wr_data(50);
+    rd_data(50);
+
+    wr_data(100);
+    rd_data(100);
+
+    //===========================================
+    // CASE 7 : Simultaneous WR/RD
+    //===========================================
+    $display("\n===== CASE 7 =====");
+
+    wr_data(5);
+
+    simultaneous_wr_rd(10 , 5);
+    simultaneous_wr_rd(30 , 10);
+    simultaneous_wr_rd(100, 30);
+    simultaneous_wr_rd(15 , 100);
+
+    // Drain remaining data
+    rd_data(15);
+
+    //===========================================
+    // CASE 8 : Final FIFO Integrity Check
+    //===========================================
+    $display("\n===== CASE 8 =====");
+
+    @(posedge clk);
+    #1;
+
+    if(empty !== 1'b1)
+      $display("FAIL : FIFO not empty at end of simulation");
+    else
+      $display("PASS : Final FIFO integrity check passed");
+
+    $display("\n===== ALL TESTS COMPLETED =====\n");
+
+  end
+
+  initial begin
+    $dumpfile("dump.vcd");
+    $dumpvars(0,tb);
+    #600 $finish;
+  end
+
+endmodule
