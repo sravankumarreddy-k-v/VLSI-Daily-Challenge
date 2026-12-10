@@ -1,0 +1,48 @@
+class Memory_Transaction_Generator;
+  
+  rand bit write;
+  rand bit [7:0] addr;
+  rand bit [7:0] data;
+  
+  constraint weight_dis { write dist {1 := 70,0 := 30};}
+  
+  constraint addr_range { addr inside {[8'h10:8'hf0]};}
+  
+  constraint align_cons { addr % 4 == 0;}
+  
+  constraint data_c{ if(write) data inside {[1:255]}; else data == 0;}
+  
+endclass
+
+module tb;
+  
+  Memory_Transaction_Generator M;
+  
+  initial
+    begin
+      int count_w = 0;
+      int count_r = 0;
+      M = new();
+      repeat(20)
+        begin
+          if(M.randomize())
+            begin
+              if(M.write == 1)
+                count_w += 1;
+              else
+                count_r += 1;
+              $display("write = %0d, address = %0h, data = %0d",M.write,M.addr,M.data);
+              $display("Randomization of Memory Transaction Generator is Successful");
+              if (M.addr % 4 == 0)
+                $display("PASS: Address is aligned");
+              else
+                $display("ERROR: Address is not aligned");
+            end
+          else
+            $display("Randomization failed!!");
+        end
+      $display("count_w = %0d",count_w);
+      $display("count_r = %0d",count_r);
+    end
+  
+endmodule
