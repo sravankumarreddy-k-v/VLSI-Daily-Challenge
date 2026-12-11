@@ -1,0 +1,142 @@
+module tb;
+
+  parameter N = 8;
+  parameter M = 4;
+  parameter K = $clog2(M);
+
+  reg [N-1:0] in[M];
+  reg [K-1:0] sel;
+  reg en;
+  wire [N-1:0] out;
+
+  mux_4x1_en dut(
+    .in(in),
+    .sel(sel),
+    .en(en),
+    .out(out)
+  );
+
+  int count_p, count_f;
+
+  task check(input logic [N-1:0] expected);
+    begin
+      if(out !== expected) begin
+        $display("[%0t] FAIL : sel=%0b en=%0b expected=0x%0h actual=0x%0h",
+                 $time, sel, en, expected, out);
+        count_f += 1;
+      end
+      else begin
+        $display("[%0t] PASS : sel=%0b en=%0b expected=0x%0h actual=0x%0h",
+                 $time, sel, en, expected, out);
+        count_p += 1;
+      end
+    end
+  endtask
+
+  initial begin
+
+    count_p = 0;
+    count_f = 0;
+
+    en  = 1'b0;
+    sel = 2'b00;
+
+    in[0] = 8'h12;
+    in[1] = 8'hAF;
+    in[2] = 8'hD9;
+    in[3] = 8'h77;
+
+    $display("Case1");
+
+    en = 1'b1;
+
+    sel = 2'b00; #10; check(8'h12);
+    sel = 2'b01; #10; check(8'hAF);
+    sel = 2'b10; #10; check(8'hD9);
+    sel = 2'b11; #10; check(8'h77);
+
+    $display("Case2");
+
+    en = 1'b0;
+
+    sel = 2'b00; #10; check(8'h00);
+    sel = 2'b01; #10; check(8'h00);
+    sel = 2'b10; #10; check(8'h00);
+    sel = 2'b11; #10; check(8'h00);
+
+    $display("Case3");
+
+    en = 1'b0;
+
+    in[0] = 8'h9C;
+    sel   = 2'b00; #10; check(8'h00);
+
+    in[1] = 8'h77;
+    sel   = 2'b01; #10; check(8'h00);
+
+    in[2] = 8'hA9;
+    sel   = 2'b10; #10; check(8'h00);
+
+    in[3] = 8'hFF;
+    sel   = 2'b11; #10; check(8'h00);
+
+    $display("Case4");
+
+    en = 1'b1;
+
+    in[0] = 8'hFF;
+    in[1] = 8'h55;
+    in[2] = 8'hAA;
+    in[3] = 8'h00;
+
+    sel = 2'b00; #10; check(8'hFF);
+    sel = 2'b01; #10; check(8'h55);
+    sel = 2'b10; #10; check(8'hAA);
+    sel = 2'b11; #10; check(8'h00);
+
+    $display("Case5");
+
+    en = 1'b1;
+
+    sel = 2'b00;
+    in[0] = 8'hAC; #10; check(8'hAC);
+    in[0] = 8'h67; #10; check(8'h67);
+    in[0] = 8'hE1; #10; check(8'hE1);
+    in[0] = 8'h09; #10; check(8'h09);
+
+    sel = 2'b01;
+    in[1] = 8'hAC; #10; check(8'hAC);
+    in[1] = 8'h67; #10; check(8'h67);
+    in[1] = 8'hE1; #10; check(8'hE1);
+    in[1] = 8'h09; #10; check(8'h09);
+
+    sel = 2'b10;
+    in[2] = 8'hAC; #10; check(8'hAC);
+    in[2] = 8'h67; #10; check(8'h67);
+    in[2] = 8'hE1; #10; check(8'hE1);
+    in[2] = 8'h09; #10; check(8'h09);
+
+    sel = 2'b11;
+    in[3] = 8'hAC; #10; check(8'hAC);
+    in[3] = 8'h67; #10; check(8'h67);
+    in[3] = 8'hE1; #10; check(8'hE1);
+    in[3] = 8'h09; #10; check(8'h09);
+
+    $display("count_p = %0d", count_p);
+    $display("count_f = %0d", count_f);
+
+    if(count_f == 0)
+      $display("ALL TESTS PASSED");
+    else
+      $display("TEST FAILED");
+
+    $finish;
+
+  end
+
+  initial begin
+    $dumpfile("dump.vcd");
+    $dumpvars(0, tb);
+  end
+
+endmodule

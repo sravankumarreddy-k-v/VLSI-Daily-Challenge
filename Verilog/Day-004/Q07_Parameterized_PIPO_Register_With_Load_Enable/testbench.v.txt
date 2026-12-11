@@ -1,0 +1,169 @@
+
+module tb;
+
+  parameter WIDTH = 8;
+
+  reg clk;
+  reg rst;
+  reg load;
+  reg [WIDTH-1:0] data_in;
+  wire [WIDTH-1:0] data_out;
+
+  int count_p, count_f;
+
+  PIPO #(.WIDTH(WIDTH)) dut (
+    .clk(clk),
+    .rst(rst),
+    .load(load),
+    .data_in(data_in),
+    .data_out(data_out)
+  );
+
+  always #5 clk = ~clk;
+
+  task check(input logic [WIDTH-1:0] expected);
+    begin
+      if (data_out !== expected) begin
+        $display("[%0t] FAIL : rst=%0b load=%0b data_in=0x%0h expected=0x%0h actual=0x%0h",
+                 $time, rst, load, data_in, expected, data_out);
+        count_f++;
+      end
+      else begin
+        $display("[%0t] PASS : rst=%0b load=%0b data_in=0x%0h expected=0x%0h actual=0x%0h",
+                 $time, rst, load, data_in, expected, data_out);
+        count_p++;
+      end
+    end
+  endtask
+
+  initial begin
+
+    clk = 0;
+    rst = 0;
+    load = 0;
+    data_in = 0;
+
+    count_p = 0;
+    count_f = 0;
+
+    // Case 1: Synchronous reset
+    $display("Case 1: Reset Operation");
+
+    @(negedge clk);
+    rst = 1;
+
+    @(posedge clk); #1;
+    check('0);
+
+    // Case 2: Load different data patterns
+    $display("Case 2: Parallel Data Loading");
+
+    @(negedge clk);
+    rst = 0;
+    load = 1;
+    data_in = 'hAA;
+
+    @(posedge clk); #1;
+    check('hAA);
+
+    @(negedge clk);
+    data_in = 'h55;
+
+    @(posedge clk); #1;
+    check('h55);
+
+    @(negedge clk);
+    data_in = 'hFF;
+
+    @(posedge clk); #1;
+    check('hFF);
+
+    @(negedge clk);
+    data_in = 'h00;
+
+    @(posedge clk); #1;
+    check('h00);
+
+    // Case 3: Hold previous data
+    $display("Case 3: Hold Operation");
+
+    @(negedge clk);
+    load = 0;
+
+    @(posedge clk); #1;
+    check('h00);
+
+    @(negedge clk);
+    data_in = 'hA5;
+
+    @(posedge clk); #1;
+    check('h00);
+
+    // Case 4: Change input while load is disabled
+    $display("Case 4: Input Changes While Load=0");
+
+    @(negedge clk);
+    data_in = 'h11;
+
+    @(posedge clk); #1;
+    check('h00);
+
+    @(negedge clk);
+    data_in = 'h22;
+
+    @(posedge clk); #1;
+    check('h00);
+
+    @(negedge clk);
+    data_in = 'h33;
+
+    @(posedge clk); #1;
+    check('h00);
+
+    // Case 5: Reset and load simultaneously
+    $display("Case 5: Reset Priority Over Load");
+
+    @(negedge clk);
+    rst = 1;
+    load = 1;
+    data_in = 'hF5;
+
+    @(posedge clk); #1;
+    check('0);
+
+    // Case 6: Load after reset release
+    $display("Case 6: Load After Reset Release");
+
+    @(negedge clk);
+    rst = 0;
+    data_in = 'hC3;
+
+    @(posedge clk); #1;
+    check('hC3);
+
+    @(negedge clk);
+    data_in = 'h7E;
+
+    @(posedge clk); #1;
+    check('h7E);
+
+    // Final summary
+    $display("\n========== SUMMARY ==========");
+    $display("PASS = %0d", count_p);
+    $display("FAIL = %0d", count_f);
+
+    if (count_f == 0)
+      $display("ALL TESTS PASSED");
+    else
+      $display("TEST FAILED");
+
+    $finish;
+  end
+
+  initial begin
+    $dumpfile("dump.vcd");
+    $dumpvars(0, tb);
+  end
+
+endmodule
+
