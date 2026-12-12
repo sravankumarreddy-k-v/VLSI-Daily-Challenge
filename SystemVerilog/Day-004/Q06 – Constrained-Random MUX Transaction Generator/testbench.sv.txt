@@ -1,0 +1,89 @@
+class MUX_Transaction;
+
+  rand bit [7:0] in[4];
+  rand bit [1:0] sel;
+  rand bit en;
+
+  constraint ena_dist { en dist {1 := 80, 0 := 20}; }
+  constraint sel_range { sel inside {[0:3]}; }
+  constraint in_range { foreach(in[i]) in[i] inside {[8'h00:8'hFF]}; }
+
+endclass
+
+module tb;
+
+  MUX_Transaction pkt;
+
+  bit [7:0] expected_out;
+
+  int count_ena;
+  int count_ena_else;
+  int rand_fail;
+
+  int sel0_count;
+  int sel1_count;
+  int sel2_count;
+  int sel3_count;
+
+  initial begin
+
+    count_ena      = 0;
+    count_ena_else = 0;
+    rand_fail      = 0;
+
+    sel0_count = 0;
+    sel1_count = 0;
+    sel2_count = 0;
+    sel3_count = 0;
+
+    pkt = new();
+
+    repeat(50) begin
+
+      if(pkt.randomize()) begin
+
+        expected_out = (pkt.en) ? pkt.in[pkt.sel] : 8'h00;
+
+        if(pkt.en)
+          count_ena++;
+        else
+          count_ena_else++;
+
+        case(pkt.sel)
+          2'b00: sel0_count++;
+          2'b01: sel1_count++;
+          2'b10: sel2_count++;
+          2'b11: sel3_count++;
+        endcase
+
+        $display("time=%0t en=%0b sel=%0d in0=%0h in1=%0h in2=%0h in3=%0h expected_out=%0h",$time,pkt.en,pkt.sel,pkt.in[0],pkt.in[1],pkt.in[2],pkt.in[3],expected_out);
+
+      end
+      else begin
+
+        rand_fail++;
+        $display("Randomization Failed");
+
+      end
+
+    end
+
+    $display("\n================ SUMMARY ================");
+    $display("Enabled Transactions = %0d",count_ena);
+    $display("Disabled Transactions = %0d",count_ena_else);
+    $display("Randomization Failures = %0d",rand_fail);
+    $display("SEL=00 Count = %0d",sel0_count);
+    $display("SEL=01 Count = %0d",sel1_count);
+    $display("SEL=10 Count = %0d",sel2_count);
+    $display("SEL=11 Count = %0d",sel3_count);
+
+    if(count_ena_else == 0)
+      $display("All transactions are enabled");
+    else
+      $display("Some transactions have en = 0");
+
+    $display("=========================================");
+
+  end
+
+endmodule
