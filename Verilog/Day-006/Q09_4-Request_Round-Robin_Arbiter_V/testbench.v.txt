@@ -1,0 +1,215 @@
+
+module tb;
+
+  reg clk, rst;
+  reg [3:0] req;
+  wire [3:0] grant;
+
+  reg [1:0] ref_ptr;
+  reg [3:0] expected_grant;
+
+  integer pass_count = 0;
+  integer fail_count = 0;
+  integer total_tests = 0;
+  integer i;
+  reg cycle_failed;
+
+  Round_robin dut(.clk(clk), .rst(rst), .req(req), .grant(grant));
+
+  initial clk = 0;
+  always #5 clk = ~clk;
+
+  task compute_expected;
+    begin
+      expected_grant = 4'b0000;
+
+      case(ref_ptr)
+        2'd0: begin
+          if(req[0]) expected_grant = 4'b0001;
+          else if(req[1]) expected_grant = 4'b0010;
+          else if(req[2]) expected_grant = 4'b0100;
+          else if(req[3]) expected_grant = 4'b1000;
+        end
+
+        2'd1: begin
+          if(req[1]) expected_grant = 4'b0010;
+          else if(req[2]) expected_grant = 4'b0100;
+          else if(req[3]) expected_grant = 4'b1000;
+          else if(req[0]) expected_grant = 4'b0001;
+        end
+
+        2'd2: begin
+          if(req[2]) expected_grant = 4'b0100;
+          else if(req[3]) expected_grant = 4'b1000;
+          else if(req[0]) expected_grant = 4'b0001;
+          else if(req[1]) expected_grant = 4'b0010;
+        end
+
+        2'd3: begin
+          if(req[3]) expected_grant = 4'b1000;
+          else if(req[0]) expected_grant = 4'b0001;
+          else if(req[1]) expected_grant = 4'b0010;
+          else if(req[2]) expected_grant = 4'b0100;
+        end
+      endcase
+    end
+  endtask
+
+  task update_ref_ptr;
+    begin
+      if(rst)
+        ref_ptr = 2'd0;
+      else begin
+        case(expected_grant)
+          4'b0001: ref_ptr = 2'd1;
+          4'b0010: ref_ptr = 2'd2;
+          4'b0100: ref_ptr = 2'd3;
+          4'b1000: ref_ptr = 2'd0;
+          default: ref_ptr = ref_ptr;
+        endcase
+      end
+    end
+  endtask
+
+  task check_cycle;
+    begin
+      cycle_failed = 0;
+
+      compute_expected();
+
+      #1;
+
+      total_tests = total_tests + 1;
+
+      if(grant !== expected_grant) begin
+        $display("FAIL T=%0t req=%b exp=%b got=%b ptr=%0d",
+                 $time, req, expected_grant, grant, ref_ptr);
+        cycle_failed = 1;
+      end
+
+      if(!$onehot0(grant)) begin
+        $display("FAIL: Grant not zero-or-one-hot");
+        cycle_failed = 1;
+      end
+
+      if((grant & ~req) !== 4'b0000) begin
+        $display("FAIL: Granted inactive requester");
+        cycle_failed = 1;
+      end
+
+      if(!rst && req != 0 && grant == 0) begin
+        $display("FAIL: Request present but no grant");
+        cycle_failed = 1;
+      end
+
+      if(cycle_failed) begin
+        fail_count = fail_count + 1;
+      end
+      else begin
+        pass_count = pass_count + 1;
+        $display("PASS T=%0t req=%b grant=%b ptr=%0d",
+                 $time, req, grant, ref_ptr);
+      end
+
+      @(posedge clk);
+      update_ref_ptr();
+      #1;
+    end
+  endtask
+
+  initial begin
+    rst = 1;
+    req = 0;
+    ref_ptr = 0;
+
+    @(negedge clk);
+    check_cycle();
+
+    @(negedge clk);
+    rst = 0;
+    req = 0;
+    check_cycle();
+
+    @(negedge clk);
+    req = 4'b0001;
+    check_cycle();
+
+    @(negedge clk);
+    req = 4'b0010;
+    check_cycle();
+
+    @(negedge clk);
+    req = 4'b0100;
+    check_cycle();
+
+    @(negedge clk);
+    req = 4'b1000;
+    check_cycle();
+
+    @(negedge clk);
+    ref_ptr = 0;
+    req = 4'b1111;
+    repeat(8) check_cycle();
+
+    @(negedge clk);
+    req = 4'b0101;
+    check_cycle();
+
+    @(negedge clk);
+    req = 4'b1010;
+    check_cycle();
+
+    @(negedge clk);
+    req = 0;
+    check_cycle();
+
+    @(negedge clk);
+    req = 4'b0110;
+    check_cycle();
+
+    @(negedge clk);
+    rst = 1;
+    req = 4'b1111;
+    check_cycle();
+
+    @(negedge clk);
+    rst = 0;
+    req = 4'b1111;
+    check_cycle();
+
+    for(i = 0; i < 100; i = i + 1) begin
+      @(negedge clk);
+
+      if($urandom_range(0,19) == 0) begin
+        rst = 1;
+        req = 0;
+      end
+      else begin
+        rst = 0;
+        req = $urandom_range(0,15);
+      end
+
+      check_cycle();
+    end
+
+    $display("=================================");
+    $display(" ROUND ROBIN ARBITER TEST SUMMARY");
+    $display("=================================");
+    $display("Total Tests  : %0d", total_tests);
+    $display("Passed       : %0d", pass_count);
+    $display("Failed       : %0d", fail_count);
+    $display("Random Tests : 100");
+    $display("=================================");
+
+    $finish;
+  end
+  
+  initial
+    begin
+      $dumpfile("dump.vcd");
+      $dumpvars(0,tb);
+      #500 $finish;
+    end
+
+endmodule
+
