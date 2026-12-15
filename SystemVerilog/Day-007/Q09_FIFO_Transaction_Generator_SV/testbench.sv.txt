@@ -1,0 +1,124 @@
+class FIFO_Transaction;
+
+  rand bit operation;
+  rand bit [7:0] data;
+  rand bit [3:0] burst_len;
+  rand bit [7:0] burst_data[];
+
+  int transaction_count;
+
+  constraint b_len_range { burst_len inside {[1:8]}; }
+  constraint const1 { burst_data.size() == burst_len; }
+  constraint read_const { if(operation == 0) data == '0; }
+  constraint write_const { if(operation == 1) data != '0; }
+
+  function void display();
+    $display("transaction count = %0d, operation = %0b, data = %0h, burst_length = %0d",
+             transaction_count, operation, data, burst_len);
+
+    foreach(burst_data[i])
+      $display("burst_data[%0d] = %0h", i, burst_data[i]);
+  endfunction
+
+endclass
+
+
+module tb;
+
+  FIFO_Transaction pkt;
+
+  int count_w;
+  int count_r;
+  int count_p;
+  int count_f;
+
+  bit trans_fail;
+
+  initial begin
+
+    pkt = new();
+
+    count_w = 0;
+    count_r = 0;
+    count_p = 0;
+    count_f = 0;
+
+    pkt.transaction_count = 0;
+
+    repeat(30) begin
+
+      if(pkt.randomize()) begin
+
+        pkt.transaction_count++;
+
+        pkt.display();
+
+        trans_fail = 0;
+
+        if(pkt.operation)
+          count_w++;
+        else
+          count_r++;
+
+        if(!(pkt.burst_len >= 1 && pkt.burst_len <= 8)) begin
+          $display("FAIL : burst_len out of range");
+          trans_fail = 1;
+        end
+
+        if(pkt.burst_data.size() != pkt.burst_len) begin
+          $display("FAIL : burst_data size mismatch");
+          trans_fail = 1;
+        end
+
+        if(pkt.operation == 0) begin
+          if(pkt.data != 0) begin
+            $display("FAIL : READ transaction data not zero");
+            trans_fail = 1;
+          end
+        end
+
+        if(pkt.operation == 1) begin
+          if(pkt.data == 0) begin
+            $display("FAIL : WRITE transaction data is zero");
+            trans_fail = 1;
+          end
+        end
+
+        if(trans_fail)
+          count_f++;
+        else
+          count_p++;
+
+      end
+
+      else begin
+        $display("Randomization Failed");
+        count_f++;
+      end
+
+      #1;
+
+    end
+
+    if(pkt.transaction_count != 30) begin
+      $display("FAIL : Expected 30 successful randomizations, got %0d",
+                pkt.transaction_count);
+      count_f++;
+    end
+
+    $display("\n------------- SUMMARY -------------");
+
+    if(count_f == 0)
+      $display("All %0d transactions PASSED", count_p);
+    else
+      $display("%0d transactions PASSED, %0d transactions FAILED",
+                count_p, count_f);
+
+    $display("%0d no. of WRITE transactions", count_w);
+    $display("%0d no. of READ transactions", count_r);
+
+    $finish;
+
+  end
+
+endmodule
