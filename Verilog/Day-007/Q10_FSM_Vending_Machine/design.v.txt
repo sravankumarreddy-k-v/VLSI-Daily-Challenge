@@ -1,0 +1,109 @@
+`timescale 1ns/1ps
+module campus_vending_machine (
+    input clk,
+    input reset,
+    input select_valid,
+    input [1:0] product_id,
+    input coin_valid,
+    input [1:0] coin_value,
+    input cancel,
+    output wire vend,
+    output wire refund_valid,
+    output reg [1:0] vend_product,
+    output reg [7:0] change_amount,
+    output reg [7:0] refund_amount,
+    output reg [7:0] credit,
+    output reg [7:0] selected_price
+);
+
+    parameter IDLE = 2'b00;
+    parameter WAIT_MONEY = 2'b01;
+    parameter DISPENSE = 2'b10;
+    parameter REFUND = 2'b11;
+
+    reg [1:0] state;
+    reg [7:0] coin_amount;
+    reg [7:0] total_credit;
+
+    always @(*) begin
+        case (coin_value)
+            2'b01: coin_amount = 8'd5;
+            2'b10: coin_amount = 8'd10;
+            2'b11: coin_amount = 8'd20;
+            default: coin_amount = 8'd0;
+        endcase
+    end
+
+    always @(*) begin
+        total_credit = credit + coin_amount;
+    end
+
+    assign vend = (state == DISPENSE);
+    assign refund_valid = (state == REFUND);
+
+    always @(posedge clk) begin
+        if (reset) begin
+            state <= IDLE;
+            credit <= 0;
+            selected_price <= 0;
+            vend_product <= 0;
+            change_amount <= 0;
+            refund_amount <= 0;
+        end
+        else begin
+            case (state)
+
+                IDLE: begin
+                    credit <= 0;
+                    if (select_valid) begin
+                        vend_product <= product_id;
+                        case (product_id)
+                            2'b00: selected_price <= 8'd10;
+                            2'b01: selected_price <= 8'd25;
+                            2'b10: selected_price <= 8'd40;
+                            2'b11: selected_price <= 8'd30;
+                            default: selected_price <= 0;
+                        endcase
+                        change_amount <= 0;
+                        refund_amount <= 0;
+                        state <= WAIT_MONEY;
+                    end
+                end
+
+                WAIT_MONEY: begin
+                    if (cancel) begin
+                        refund_amount <= credit;
+                        credit <= 0;
+                        state <= REFUND;
+                    end
+                    else if (coin_valid && coin_amount != 0) begin
+                        if (total_credit >= selected_price) begin
+                            change_amount <= total_credit - selected_price;
+                            credit <= 0;
+                            state <= DISPENSE;
+                        end
+                        else begin
+                            credit <= total_credit;
+                        end
+                    end
+                end
+
+                DISPENSE: begin
+                    state <= IDLE;
+                end
+
+                REFUND: begin
+                    state <= IDLE;
+                end
+
+                default: begin
+                    state <= IDLE;
+                    credit <= 0;
+                end
+
+            endcase
+        end
+    end
+
+endmodule
+

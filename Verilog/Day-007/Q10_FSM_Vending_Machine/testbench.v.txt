@@ -1,0 +1,141 @@
+`timescale 1ns/1ps
+
+module top_tb;
+
+    reg clk, reset, select_valid, coin_valid, cancel;
+    reg [1:0] product_id, coin_value;
+
+    wire vend, refund_valid;
+    wire [1:0] vend_product;
+    wire [7:0] change_amount, refund_amount, credit, selected_price;
+
+    campus_vending_machine dut (
+        .clk(clk),
+        .reset(reset),
+        .select_valid(select_valid),
+        .product_id(product_id),
+        .coin_valid(coin_valid),
+        .coin_value(coin_value),
+        .cancel(cancel),
+        .vend(vend),
+        .refund_valid(refund_valid),
+        .vend_product(vend_product),
+        .change_amount(change_amount),
+        .refund_amount(refund_amount),
+        .credit(credit),
+        .selected_price(selected_price)
+    );
+
+    initial begin
+        clk = 1'b0;
+        forever #5 clk = ~clk;
+    end
+
+    task select_product;
+        input [1:0] id;
+        begin
+            @(negedge clk);
+            product_id = id;
+            select_valid = 1;
+            @(negedge clk);
+            select_valid = 0;
+        end
+    endtask
+
+    task insert_coin;
+        input [1:0] value;
+        begin
+            @(negedge clk);
+            coin_value = value;
+            coin_valid = 1;
+            @(negedge clk);
+            coin_valid = 0;
+            coin_value = 0;
+        end
+    endtask
+
+    task check_result;
+        input [8*30-1:0] test_name;
+        input [1:0] expected_product;
+        input [7:0] expected_change;
+        begin
+            @(posedge clk);
+            #1;
+            if (vend && vend_product == expected_product &&
+                change_amount == expected_change)
+                $display("PASS: %0s", test_name);
+            else
+                $display("FAIL: %0s vend=%b product=%0d change=%0d",
+                         test_name, vend, vend_product, change_amount);
+        end
+    endtask
+
+    initial begin
+        reset = 1;
+        select_valid = 0;
+        product_id = 0;
+        coin_valid = 0;
+        coin_value = 0;
+        cancel = 0;
+
+        $dumpfile("vending_machine.vcd");
+        $dumpvars(0, top_tb);
+
+        repeat (2) @(negedge clk);
+        reset = 0;
+
+        $display("TEST 1: Pen exact payment");
+        select_product(2'b00);
+        insert_coin(2'b10);
+        check_result("Pen exact payment", 2'b00, 0);
+
+        repeat (2) @(negedge clk);
+
+        $display("TEST 2: Notebook with change");
+        select_product(2'b01);
+        insert_coin(2'b11);
+        insert_coin(2'b10);
+        check_result("Notebook with change", 2'b01, 5);
+
+        repeat (2) @(negedge clk);
+
+        $display("TEST 3: Textbook exact payment");
+        select_product(2'b10);
+        insert_coin(2'b11);
+        insert_coin(2'b11);
+        check_result("Textbook exact payment", 2'b10, 0);
+
+        repeat (2) @(negedge clk);
+
+        $display("TEST 4: Cancel and refund");
+        select_product(2'b11);
+        insert_coin(2'b01);
+        insert_coin(2'b10);
+
+        @(negedge clk);
+        cancel = 1;
+        @(negedge clk);
+        cancel = 0;
+
+        @(posedge clk);
+        #1;
+        if (refund_valid && refund_amount == 15)
+            $display("PASS: Refund Rs.15");
+        else
+            $display("FAIL: Refund valid=%b amount=%0d",
+                     refund_valid, refund_amount);
+
+        repeat (3) @(negedge clk);
+
+        $display("All tests completed");
+        $finish;
+    end
+
+    initial begin
+        $monitor("t=%0t reset=%b coin_valid=%b coin=%b select=%b product=%b credit=%0d vend=%b change=%0d refund_valid=%b refund=%0d",
+                 $time, reset, coin_valid, coin_value,
+                 select_valid, product_id, credit, vend,
+                 change_amount, refund_valid, refund_amount);
+    end
+
+endmodule
